@@ -129,7 +129,7 @@ This is where you teach the assistant how to represent you. Changes apply to the
 - A **live preview** of exactly how the assistant is instructed, so there are no surprises.
 
 ### Simulator
-Practise without any real call. Chat with your assistant as if you were a caller, or run a complete **simulated call** and watch it appear in Live Calls, create a lead, and book a showing. It is a safe way to check your listings and settings before going live.
+Practise without any real call. Use the **Talk (voice)** tab to speak to your assistant through your browser microphone, as if you were a caller (headphones recommended). Use the **Type (text)** tab to chat instead, or run a complete **simulated call** and watch it appear in Live Calls, create a lead, and book a showing. It is a safe way to check your listings and settings before going live.
 
 ### Settings
 - **Business:** business name, time zone, your mobile number (for alerts and call forwarding), your email, average deal value, lead-to-deal conversion rate, how long to keep call data, and what happens when the monthly minute limit is reached.

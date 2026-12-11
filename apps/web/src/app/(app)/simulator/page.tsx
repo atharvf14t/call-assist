@@ -1,6 +1,7 @@
 import { getContext } from '@/lib/context';
+import { getEnv } from '@/lib/env';
 import { PageHeader } from '@/components/ui/all';
-import { SimulatorChat } from './simulator-chat';
+import { SimulatorTabs } from './simulator-tabs';
 import { SimulateButton } from '@/components/app/simulate-button';
 
 export const metadata = { title: 'Simulator' };
@@ -11,10 +12,14 @@ export default async function SimulatorPage() {
     <>
       <PageHeader
         title="Simulator"
-        description="Try your assistant without a phone call. Same prompt, same tools."
+        description="Try your assistant without a phone call. Same prompt, same tools. Talk to it or type."
         actions={<SimulateButton label="Simulate incoming call" />}
       />
-      <SimulatorChat mock={ctx.app.llm.mock} orgName={ctx.org.name} />
+      <SimulatorTabs
+        mock={ctx.app.llm.mock}
+        orgName={ctx.org.name}
+        voiceAvailable={Boolean(getEnv().OPENAI_API_KEY)}
+      />
     </>
   );
 }
