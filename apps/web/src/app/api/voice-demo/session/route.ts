@@ -85,10 +85,16 @@ export async function POST(req: Request) {
   let res = await create(session).catch(() => null);
   if (res && res.status === 400) {
     // Some accounts reject the up-front greeting input; retry without it (the assistant then waits for the caller).
-    const { input: _omit, ...withoutInput } = session;
-    void _omit;
-    greeted = false;
-    res = await create(withoutInput).catch(() => null);
+    const firstError = await res
+      .clone()
+      .text()
+      .catch(() => '');
+    if (/\binput\b/i.test(firstError)) {
+      const { input: _omit, ...withoutInput } = session;
+      void _omit;
+      greeted = false;
+      res = await create(withoutInput).catch(() => null);
+    }
   }
   if (!res) return NextResponse.json({ error: 'Could not reach OpenAI.' }, { status: 502 });
   if (!res.ok) {

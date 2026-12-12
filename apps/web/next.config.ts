@@ -3,7 +3,12 @@ import { loadEnvConfig } from '@next/env';
 import type { NextConfig } from 'next';
 
 // Monorepo: one shared .env at the repo root (also read by the voice server). Existing process env wins.
-loadEnvConfig(resolve(process.cwd(), '../..'));
+loadEnvConfig(
+  resolve(process.cwd(), '../..'),
+  process.env.NODE_ENV !== 'production',
+  undefined,
+  true,
+);
 
 const config: NextConfig = {
   transpilePackages: ['@estate/shared'],
