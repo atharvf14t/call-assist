@@ -56,10 +56,9 @@ export function VoiceDemo({ available, orgName }: { available: boolean; orgName:
   const finalized = React.useRef(false);
   const end = React.useRef<HTMLDivElement>(null);
 
-  React.useEffect(
-    () => end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }),
-    [msgs, working],
-  );
+  React.useEffect(() => {
+    end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [msgs, working]);
 
   const cleanup = React.useCallback((finalStatus: Status = 'ended') => {
     clearTimeout(closeTimer.current);
@@ -87,7 +86,11 @@ export function VoiceDemo({ available, orgName }: { available: boolean; orgName:
     setMuted(false);
     setStatus(finalStatus);
   }, []);
-  React.useEffect(() => () => cleanup('idle'), [cleanup]);
+  React.useEffect(() => {
+    return () => {
+      cleanup('idle');
+    };
+  }, [cleanup]);
 
   const addText = (role: Msg['role'], delta: string) =>
     setMsgs((m) => {

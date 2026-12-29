@@ -30,7 +30,7 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: 'search_listings',
     description:
-      "Search the agent's own active listings. Use structured filters and/or a natural-language query (e.g. 'quiet two bedroom near the park, pet friendly'). Returns the top 3 matches with key facts. This is the ONLY source of property facts.",
+      "Search the agent's own active listings. Use structured filters and/or a natural-language query (e.g. 'quiet two bedroom near the park, pet friendly'). Returns the top 3 matches with key facts. This is the ONLY source of property facts. Filters are hard limits: only pass a filter the caller actually stated, and for 'around $X' leave a margin (about 15%) rather than using X as an exact cap.",
     parameters: {
       type: 'object',
       properties: {
@@ -342,18 +342,44 @@ async function searchListings(ctx: ToolContext, raw: unknown): Promise<ToolResul
   const { store } = ctx.svc;
   const where: Record<string, unknown> = { organization_id: ctx.orgId, status: 'active' };
   if (a.listing_type) where.listing_type = a.listing_type;
-  let candidates = await store.select('listings', { where });
-  const eq = (x: string | null, y?: string) =>
-    !y || (x ?? '').toLowerCase().includes(y.toLowerCase());
-  candidates = candidates.filter(
-    (l) =>
-      (a.min_price == null || l.price >= a.min_price) &&
-      (a.max_price == null || l.price <= a.max_price) &&
-      (a.min_beds == null || (l.beds ?? 0) >= a.min_beds) &&
-      eq(l.city, a.city) &&
-      eq(l.neighborhood, a.neighborhood) &&
-      eq(l.property_type, a.property_type),
-  );
+  const all = await store.select('listings', { where });
+  // "Austin, TX" / "austin texas" should still match "Austin"; compare on the first place name only.
+  const place = (s?: string) => (s ?? '').split(',')[0]!.trim().toLowerCase();
+  const eq = (x: string | null, y?: string) => {
+    const want = place(y);
+    const have = (x ?? '').toLowerCase();
+    return !want || (!!have && (have.includes(want) || want.includes(have)));
+  };
+  const filter = (f: {
+    min_price?: number | null;
+    max_price?: number | null;
+    min_beds?: number | null;
+    city?: string;
+    neighborhood?: string;
+    property_type?: string;
+  }) =>
+    all.filter(
+      (l) =>
+        (f.min_price == null || l.price >= f.min_price) &&
+        (f.max_price == null || l.price <= f.max_price) &&
+        (f.min_beds == null || (l.beds ?? 0) >= f.min_beds) &&
+        eq(l.city, f.city) &&
+        eq(l.neighborhood, f.neighborhood) &&
+        eq(l.property_type, f.property_type),
+    );
+  let candidates = filter(a);
+  // Callers say "around $600k": when strict filters find nothing, widen them and say so honestly.
+  let relaxed = false;
+  if (!candidates.length && all.length) {
+    const wide = {
+      min_price: a.min_price != null ? a.min_price * 0.75 : null,
+      max_price: a.max_price != null ? a.max_price * 1.25 : null,
+      city: a.city,
+    };
+    candidates = filter(wide);
+    if (!candidates.length) candidates = filter({ min_price: null, max_price: null });
+    relaxed = candidates.length > 0;
+  }
   let ranked = candidates;
   if (a.query && candidates.length > 1) {
     const embedding = await ctx.embedder.embed(a.query);
@@ -383,7 +409,15 @@ async function searchListings(ctx: ToolContext, raw: unknown): Promise<ToolResul
       results: [],
       note: 'No active listings match. Offer to take their details so the agent can follow up with options.',
     };
-  return { results: top.map((l) => listingFacts(l)) };
+  return {
+    results: top.map((l) => listingFacts(l)),
+    ...(relaxed
+      ? {
+          closest_matches_only: true,
+          note: "Nothing matched the caller's exact criteria. These are the closest active listings. Say clearly that they are close matches, not exact, and mention how they differ (price, bedrooms or area).",
+        }
+      : {}),
+  };
 }
 
 async function getListingDetails(ctx: ToolContext, raw: unknown): Promise<ToolResult> {
